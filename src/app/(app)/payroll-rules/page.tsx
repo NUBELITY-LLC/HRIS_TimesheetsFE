@@ -5,6 +5,7 @@ import { AlertIcon } from "@/components/icons";
 import { PayrollNoAccess } from "@/components/payroll/payroll-no-access";
 import { CountrySwitcher } from "@/components/payroll/country-switcher";
 import { PayrollRulesForm } from "@/components/payroll/payroll-rules-form";
+import { WeeklyHoursSchedule } from "@/components/payroll/weekly-hours-schedule";
 import { getDictionary, getLocale } from "@/i18n/server";
 import { requireUser } from "@/lib/auth/session";
 import {
@@ -79,6 +80,15 @@ export default async function PayrollRulesPage({
           )}
         </div>
       </section>
+
+      {rules ? (
+        <WeeklyHoursSchedule
+          key={`weekly-${countryCode}`}
+          countryCode={countryCode}
+          entries={rules.weeklyHours ?? []}
+          legal={rules.legalWeeklyHours ?? []}
+        />
+      ) : null}
 
       {configured.length ? (
         <section className="rounded-xl border border-line bg-surface p-5">

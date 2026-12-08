@@ -26,6 +26,7 @@ export async function PayBreakdown({
           {t.payTerms.contractTypes[pay.contractType]} ·{" "}
           {countryName(pay.countryCode, locale)} · {t.payTerms.hourlyRate}{" "}
           {formatHourlyRates(hourlyRatesOf(pay, pay.hourlyRate), currency, locale)}
+          {pay.weeklyHours ? ` · ${t.payTerms.weeklyHours(pay.weeklyHours)}` : null}
         </p>
       </div>
       <table className="w-full border-collapse text-sm">

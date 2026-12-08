@@ -37,6 +37,7 @@ export type PayRateSpan = { from: string; hourlyRate: number };
 export type PaySummary = {
   contractType: ContractType;
   countryCode: CountryCode;
+  weeklyHours?: number;
   hourlyRate: number;
   rates?: PayRateSpan[];
   minutes: number;
@@ -131,10 +132,36 @@ export function payTermsChanged(data: FormData, terms: PayTerms): boolean {
   });
 }
 
+export const DEFAULT_WEEKLY_HOURS = 40;
+
+export type WeeklyHoursEntry = {
+  id: number;
+  effectiveFrom: string;
+  weeklyHours: number;
+};
+
+export type LegalWeeklyHours = {
+  effectiveFrom: string;
+  weeklyHours: number;
+};
+
+export function weeklyHoursAt<
+  T extends { effectiveFrom: string; weeklyHours: number },
+>(schedule: T[], isoDate: string): T | undefined {
+  return [...schedule]
+    .sort((left, right) =>
+      left.effectiveFrom.localeCompare(right.effectiveFrom),
+    )
+    .filter((item) => item.effectiveFrom <= isoDate)
+    .at(-1);
+}
+
 export type PayrollRules = {
   countryCode: string;
   configured: boolean;
   updatedAt: string | null;
+  weeklyHours: WeeklyHoursEntry[];
+  legalWeeklyHours?: LegalWeeklyHours[];
   overtimeMultiplier: number;
   overtimeTripleMultiplier: number;
   weeklyDoubleOvertimeHours: number | null;
@@ -159,6 +186,20 @@ export const INITIAL_PAYROLL_RULES_FORM_STATE: PayrollRulesFormState = {
   status: "idle",
   message: null,
   values: null,
+};
+
+export type WeeklyHoursField = "effectiveFrom" | "weeklyHours";
+
+export type WeeklyHoursFormState = {
+  status: "idle" | "success" | "error";
+  message: string | null;
+  field?: WeeklyHoursField | null;
+};
+
+export const INITIAL_WEEKLY_HOURS_FORM_STATE: WeeklyHoursFormState = {
+  status: "idle",
+  message: null,
+  field: null,
 };
 
 export function sundayPremiumPercent(multiplier: number): number {

@@ -1449,6 +1449,16 @@ export const en: Dictionary = {
       body: "They apply to weeks that are not approved yet.",
       confirm: "Save",
     },
+    addWeeklyHours: {
+      title: "Schedule the hours limit?",
+      body: "It applies from the selected date.",
+      confirm: "Schedule",
+    },
+    removeWeeklyHours: {
+      title: "Remove the hours limit?",
+      body: "Weeks that are not approved yet go back to the previous limit.",
+      confirm: "Remove",
+    },
     addHoliday: { title: "Add the holiday?", confirm: "Add" },
     submitTimesheet: {
       title: "Submit the week for approval?",
@@ -1480,6 +1490,7 @@ export const en: Dictionary = {
     hoursDivisor: "Hourly divisor",
     hoursDivisorHourly: "Not used for hourly rates.",
     atRate: (rate: string) => `at ${rate}/h`,
+    weeklyHours: (hours: number) => `${hours} h per week`,
     dailyHours: "Workday (hours)",
     overtimeMultiplier: "Overtime (×)",
     holidayMultiplier: "Holidays (×)",
@@ -1556,6 +1567,44 @@ export const en: Dictionary = {
     saving: "Saving…",
     saved: "Rules saved.",
     configuredTitle: "Configured countries",
+    weeklyHours: {
+      title: "Regular hours per week",
+      current: "Current",
+      legalMax: "Legal maximum",
+      hoursValue: (hours: number) => `${hours} h`,
+      range: (from: string, to: string) => `${from} to ${to}`,
+      since: (date: string) => `From ${date}`,
+      status: {
+        CURRENT: "Current",
+        SCHEDULED: "Scheduled",
+        PAST: "Previous",
+      },
+      exceeds: (max: number) => `Exceeds the legal maximum of ${max} h`,
+      exceedsFrom: (date: string, max: number) =>
+        `From ${date} it exceeds the legal maximum of ${max} h`,
+      legalDrop: (date: string, max: number) =>
+        `On ${date} the legal maximum drops to ${max} h.`,
+      empty: "No limits scheduled.",
+      newLimit: "New limit",
+      effectiveFrom: "Starting on",
+      hours: "Hours per week",
+      maxHint: (max: number) => `Maximum ${max} h`,
+      maxError: (max: number) => `The maximum for that date is ${max} h.`,
+      futureDate: "Choose a date after today.",
+      add: "Schedule limit",
+      removeLabel: (hours: number, date: string) =>
+        `Remove ${hours} h limit from ${date}`,
+      saved: "Hours limit scheduled.",
+      removed: "Hours limit removed.",
+      effectiveFromRequired: "Enter the date the limit starts to apply.",
+      errors: {
+        WEEKLY_HOURS_DUPLICATED: "A limit is already scheduled for that date.",
+        WEEKLY_HOURS_IN_EFFECT: "Only limits that have not started can be removed.",
+        WEEKLY_HOURS_NOT_FUTURE: "Choose a date after today.",
+        WEEKLY_HOURS_ABOVE_LEGAL: "It exceeds the legal maximum for that date.",
+        NOT_FOUND: "The limit no longer exists.",
+      },
+    },
     errors: {
       range: (field: string, min: number, max: number) =>
         `${field} must be between ${min} and ${max}.`,
@@ -2022,6 +2071,7 @@ export const en: Dictionary = {
       holiday_multiplier: "Holidays (×)",
       overtime_triple_multiplier: "Triple overtime (×)",
       weekly_double_overtime_hours: "Weekly double overtime hours",
+      weekly_hours: "Regular hours per week",
       sunday_multiplier: "Sunday premium (×)",
       effective_from: "Effective from",
       holiday_date: "Date",

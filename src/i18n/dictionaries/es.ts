@@ -1458,6 +1458,16 @@ export const es = {
       body: "Aplican a las semanas que aún no se aprueban.",
       confirm: "Guardar",
     },
+    addWeeklyHours: {
+      title: "¿Programar el límite de horas?",
+      body: "Aplicará a partir de la fecha indicada.",
+      confirm: "Programar",
+    },
+    removeWeeklyHours: {
+      title: "¿Quitar el límite de horas?",
+      body: "Las semanas que aún no se aprueban volverán al límite anterior.",
+      confirm: "Quitar",
+    },
     addHoliday: { title: "¿Agregar el día festivo?", confirm: "Agregar" },
     submitTimesheet: {
       title: "¿Enviar la semana a aprobación?",
@@ -1489,6 +1499,7 @@ export const es = {
     hoursDivisor: "Divisor de hora",
     hoursDivisorHourly: "No aplica para tarifa por hora.",
     atRate: (rate: string) => `a ${rate}/h`,
+    weeklyHours: (hours: number) => `${hours} h por semana`,
     dailyHours: "Jornada (horas)",
     overtimeMultiplier: "Horas extra (×)",
     holidayMultiplier: "Días festivos (×)",
@@ -1565,6 +1576,45 @@ export const es = {
     saving: "Guardando…",
     saved: "Reglas guardadas.",
     configuredTitle: "Países configurados",
+    weeklyHours: {
+      title: "Horas normales por semana",
+      current: "Vigente hoy",
+      legalMax: "Tope legal",
+      hoursValue: (hours: number) => `${hours} h`,
+      range: (from: string, to: string) => `${from} al ${to}`,
+      since: (date: string) => `Desde el ${date}`,
+      status: {
+        CURRENT: "Vigente",
+        SCHEDULED: "Programado",
+        PAST: "Anterior",
+      },
+      exceeds: (max: number) => `Excede el tope legal de ${max} h`,
+      exceedsFrom: (date: string, max: number) =>
+        `Desde el ${date} excede el tope legal de ${max} h`,
+      legalDrop: (date: string, max: number) =>
+        `El ${date} el tope legal baja a ${max} h.`,
+      empty: "Sin límites programados.",
+      newLimit: "Nuevo límite",
+      effectiveFrom: "A partir de",
+      hours: "Horas por semana",
+      maxHint: (max: number) => `Máximo ${max} h`,
+      maxError: (max: number) => `El máximo para esa fecha es ${max} h.`,
+      futureDate: "Elige una fecha posterior a hoy.",
+      add: "Programar límite",
+      removeLabel: (hours: number, date: string) =>
+        `Quitar límite de ${hours} h desde el ${date}`,
+      saved: "Límite de horas programado.",
+      removed: "Límite de horas eliminado.",
+      effectiveFromRequired: "Indica desde qué fecha aplica el límite.",
+      errors: {
+        WEEKLY_HOURS_DUPLICATED: "Ya hay un límite programado para esa fecha.",
+        WEEKLY_HOURS_IN_EFFECT:
+          "Solo se pueden quitar límites que aún no inician.",
+        WEEKLY_HOURS_NOT_FUTURE: "Elige una fecha posterior a hoy.",
+        WEEKLY_HOURS_ABOVE_LEGAL: "Supera el tope legal para esa fecha.",
+        NOT_FOUND: "El límite ya no existe.",
+      },
+    },
     errors: {
       range: (field: string, min: number, max: number) =>
         `${field} debe estar entre ${min} y ${max}.`,
@@ -2032,6 +2082,7 @@ export const es = {
       holiday_multiplier: "Días festivos (×)",
       overtime_triple_multiplier: "Horas extra triples (×)",
       weekly_double_overtime_hours: "Horas extra dobles por semana",
+      weekly_hours: "Horas normales por semana",
       sunday_multiplier: "Prima dominical (×)",
       effective_from: "Vigente desde",
       holiday_date: "Fecha",
