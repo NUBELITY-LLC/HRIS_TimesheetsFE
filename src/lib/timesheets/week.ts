@@ -15,6 +15,7 @@ const isoDateFormatter = new Intl.DateTimeFormat("en-CA", {
 const weekdayFormatters = new Map<Locale, Intl.DateTimeFormat>();
 const dayFormatters = new Map<Locale, Intl.DateTimeFormat>();
 const rangeFormatters = new Map<Locale, Intl.DateTimeFormat>();
+const fullDateFormatters = new Map<Locale, Intl.DateTimeFormat>();
 
 function formatter(
   cache: Map<Locale, Intl.DateTimeFormat>,
@@ -101,6 +102,17 @@ export function formatDayAndMonth(date: Date, locale: Locale): string {
   return formatter(dayFormatters, locale, {
     day: "numeric",
     month: "short",
+  }).format(date);
+}
+
+export function formatShortDate(value: string, locale: Locale): string {
+  const date = fromISODate(value);
+  if (!date) return value;
+
+  return formatter(fullDateFormatters, locale, {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
   }).format(date);
 }
 

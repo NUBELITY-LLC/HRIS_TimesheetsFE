@@ -13,6 +13,7 @@ import {
   type PayrollRulesField,
   type PayrollRulesFormState,
   type PayTermsRowState,
+  type WeeklyHoursFormState,
 } from "./pay-terms";
 import { readRateTerms } from "@/lib/rates/rates";
 
@@ -166,4 +167,149 @@ export async function updatePayTermsAction(
     message: t.payTermsPage.saved,
     savedAt: Date.now(),
   };
+}
+
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+const WEEKLY_HOURS_MAX = 168;
+
+function weeklyHoursFailure(
+  error: { code: string; details?: unknown },
+  t: Awaited<ReturnType<typeof getDictionary>>,
+): WeeklyHoursFormState {
+  const copy = t.payrollRules.weeklyHours;
+
+  if (error.code === "WEEKLY_HOURS_ABOVE_LEGAL") {
+    const max = (error.details as { max?: unknown } | undefined)?.max;
+    return {
+      status: "error",
+      message:
+        typeof max === "number"
+          ? copy.maxError(max)
+          : copy.errors.WEEKLY_HOURS_ABOVE_LEGAL,
+      field: "weeklyHours",
+    };
+  }
+
+  const known = (copy.errors as Record<string, string>)[error.code];
+  if (known) {
+    return {
+      status: "error",
+      message: known,
+      field:
+        error.code === "WEEKLY_HOURS_DUPLICATED" ||
+        error.code === "WEEKLY_HOURS_NOT_FUTURE"
+          ? "effectiveFrom"
+          : null,
+    };
+  }
+
+  return {
+    status: "error",
+    message:
+      error.code === "FORBIDDEN"
+        ? t.payrollRules.errors.FORBIDDEN
+        : t.payrollRules.errors.fallback,
+    field: null,
+  };
+}
+
+export async function addWeeklyHoursAction(
+  _prevState: WeeklyHoursFormState,
+  formData: FormData,
+): Promise<WeeklyHoursFormState> {
+  const t = await getDictionary();
+  const actor = await requireUser();
+  const copy = t.payrollRules.weeklyHours;
+
+  if (!canManagePayroll(actor)) {
+    return {
+      status: "error",
+      message: t.payrollRules.errors.FORBIDDEN,
+      field: null,
+    };
+  }
+
+  const countryCode = String(formData.get("countryCode") ?? "");
+  if (!isCountryCode(countryCode)) {
+    return { status: "error", message: t.payTerms.errors.country, field: null };
+  }
+
+  const effectiveFrom = String(formData.get("effectiveFrom") ?? "").trim();
+  if (!ISO_DATE.test(effectiveFrom)) {
+    return {
+      status: "error",
+      message: copy.effectiveFromRequired,
+      field: "effectiveFrom",
+    };
+  }
+
+  const hours = readNumber(formData, "weeklyHours");
+  if (hours === null || hours < 1 || hours > WEEKLY_HOURS_MAX) {
+    return {
+      status: "error",
+      message: t.payrollRules.errors.range(copy.hours, 1, WEEKLY_HOURS_MAX),
+      field: "weeklyHours",
+    };
+  }
+
+  const token = await getSessionToken();
+  const result = await apiRequest(
+    `/payroll/rules/${countryCode}/weekly-hours`,
+    {
+      method: "POST",
+      token,
+      body: { effectiveFrom, weeklyHours: hours },
+    },
+  );
+
+  if (!result.ok) {
+    if (result.status === 401) redirect("/login?reason=session_expired");
+    return weeklyHoursFailure(result.error, t);
+  }
+
+  revalidatePath("/payroll-rules");
+
+  return { status: "success", message: copy.saved, field: null };
+}
+
+export async function removeWeeklyHoursAction(
+  _prevState: WeeklyHoursFormState,
+  formData: FormData,
+): Promise<WeeklyHoursFormState> {
+  const t = await getDictionary();
+  const actor = await requireUser();
+  const copy = t.payrollRules.weeklyHours;
+
+  if (!canManagePayroll(actor)) {
+    return {
+      status: "error",
+      message: t.payrollRules.errors.FORBIDDEN,
+      field: null,
+    };
+  }
+
+  const countryCode = String(formData.get("countryCode") ?? "");
+  const id = Number(formData.get("weeklyHoursId"));
+  if (!isCountryCode(countryCode) || !Number.isInteger(id) || id <= 0) {
+    return {
+      status: "error",
+      message: t.payrollRules.errors.fallback,
+      field: null,
+    };
+  }
+
+  const token = await getSessionToken();
+  const result = await apiRequest(
+    `/payroll/rules/${countryCode}/weekly-hours/${id}`,
+    { method: "DELETE", token },
+  );
+
+  if (!result.ok) {
+    if (result.status === 401) redirect("/login?reason=session_expired");
+    return weeklyHoursFailure(result.error, t);
+  }
+
+  revalidatePath("/payroll-rules");
+
+  return { status: "success", message: copy.removed, field: null };
 }
