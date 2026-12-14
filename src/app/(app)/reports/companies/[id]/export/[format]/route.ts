@@ -29,7 +29,7 @@ export async function GET(
     byPerson: source.has("userId") ? "1" : "0",
   });
 
-  for (const key of ["from", "to", "projectId", "userId"]) {
+  for (const key of ["from", "to", "projectId", "userId", "amounts"]) {
     const value = source.get(key);
     if (value) query.set(key, value);
   }

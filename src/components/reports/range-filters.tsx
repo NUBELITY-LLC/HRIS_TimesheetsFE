@@ -11,11 +11,13 @@ export async function ReportRangeFilters({
   range,
   scopes,
   scope,
+  hideAmounts = false,
 }: {
   personId: number;
   range: ReportRange;
   scopes: ReportScopes;
   scope: ReportScope;
+  hideAmounts?: boolean;
 }) {
   const t = await getDictionary();
   const d = t.reports.detail;
@@ -57,6 +59,8 @@ export async function ReportRangeFilters({
       </div>
 
       <ReportScopeSelects scopes={scopes} scope={scope} />
+
+      {hideAmounts ? <input type="hidden" name="amounts" value="0" /> : null}
 
       <button
         type="submit"

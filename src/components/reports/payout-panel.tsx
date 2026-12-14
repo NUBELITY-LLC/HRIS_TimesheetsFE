@@ -14,7 +14,7 @@ export async function PayoutPanel({ report }: { report: HoursReport }) {
     ? report.days.flatMap((day) =>
         day.entries
           .filter((entry) => entry.minutes > 0)
-          .map((entry) => entry.hourlyRate),
+          .map((entry) => entry.hourlyRate ?? 0),
       )
     : [];
 

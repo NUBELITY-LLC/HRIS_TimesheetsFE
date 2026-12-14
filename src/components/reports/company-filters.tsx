@@ -63,12 +63,14 @@ export async function CompanyRangeFilters({
   filters,
   options,
   group,
+  hideAmounts = false,
 }: {
   companyId: number;
   range: ReportRange;
   filters: CompanyFilters;
   options: CompanyFilterOptions;
   group: PeriodGroup;
+  hideAmounts?: boolean;
 }) {
   const t = await getDictionary();
   const c = t.reports.company;
@@ -81,6 +83,7 @@ export async function CompanyRangeFilters({
       filters,
     );
     if (group !== DEFAULT_PERIOD_GROUP) params.set("groupBy", group);
+    if (hideAmounts) params.set("amounts", "0");
     return `${action}?${params.toString()}`;
   }
 
@@ -95,6 +98,7 @@ export async function CompanyRangeFilters({
       {group !== DEFAULT_PERIOD_GROUP ? (
         <input type="hidden" name="groupBy" value={group} />
       ) : null}
+      {hideAmounts ? <input type="hidden" name="amounts" value="0" /> : null}
       <div className="flex flex-wrap items-end gap-3">
         <div className="space-y-1.5">
           <label
