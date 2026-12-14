@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import { AlertIcon, ArrowLeftIcon } from "@/components/icons";
+import { AmountsSwitch } from "@/components/reports/amounts-switch";
 import { CompanyRangeFilters } from "@/components/reports/company-filters";
 import {
   CompanyReportPeople,
@@ -31,7 +32,7 @@ import {
   parseCompanyFilters,
 } from "@/lib/reports/scope";
 import type { CompanyFilterOptions, CompanyFilters } from "@/lib/reports/types";
-import { canViewHoursReports } from "@/lib/users/roles";
+import { canManagePayroll, canViewHoursReports } from "@/lib/users/roles";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getDictionary();
@@ -87,12 +88,14 @@ function reportQuery(
   range: ReportRange,
   filters: CompanyFilters,
   group: PeriodGroup,
+  hideAmounts: boolean,
 ): string {
   const params = setCompanyFilterParams(
     new URLSearchParams({ from: range.from, to: range.to }),
     filters,
   );
   if (group !== DEFAULT_PERIOD_GROUP) params.set("groupBy", group);
+  if (hideAmounts) params.set("amounts", "0");
   return params.toString();
 }
 
@@ -100,12 +103,13 @@ function groupHrefs(
   companyId: number,
   range: ReportRange,
   filters: CompanyFilters,
+  hideAmounts: boolean,
 ): Record<PeriodGroup, string> {
   const hrefs = {} as Record<PeriodGroup, string>;
 
   for (const group of PERIOD_GROUPS) {
     hrefs[group] =
-      `/reports/companies/${companyId}?${reportQuery(range, filters, group)}`;
+      `/reports/companies/${companyId}?${reportQuery(range, filters, group, hideAmounts)}`;
   }
 
   return hrefs;
@@ -194,12 +198,25 @@ export default async function CompanyReportDetailPage({
   const query = await searchParams;
   const range = parseRange(query);
   const group = parsePeriodGroup(firstParam(query.groupBy));
+  const canChooseAmounts = canManagePayroll(actor);
+  const includeAmounts = canChooseAmounts && firstParam(query.amounts) !== "0";
+  const hideAmounts = canChooseAmounts && !includeAmounts;
   let filters = parseCompanyFilters(query);
-  let result = await fetchCompanyReport(company.id, range, filters);
+  let result = await fetchCompanyReport(
+    company.id,
+    range,
+    filters,
+    includeAmounts,
+  );
 
   if (result.ok && hasUnknownFilter(filters, result.report.options)) {
     filters = keepKnownFilters(filters, result.report.options);
-    result = await fetchCompanyReport(company.id, range, filters);
+    result = await fetchCompanyReport(
+      company.id,
+      range,
+      filters,
+      includeAmounts,
+    );
   }
 
   const options = result.ok
@@ -212,12 +229,21 @@ export default async function CompanyReportDetailPage({
         <BackLink />
         <div className="mt-3 flex flex-wrap items-end justify-between gap-3">
           <p className="text-sm text-ink-muted">{c.eyebrow}</p>
-          {result.ok ? (
-            <ExportLinks
-              basePath={`/reports/companies/${company.id}/export`}
-              query={reportQuery(range, filters, group)}
-            />
-          ) : null}
+          <div className="flex flex-wrap items-center gap-5">
+            {canChooseAmounts ? (
+              <AmountsSwitch
+                label={t.reports.detail.showAmounts}
+                on={includeAmounts}
+                href={`/reports/companies/${company.id}?${reportQuery(range, filters, group, includeAmounts)}`}
+              />
+            ) : null}
+            {result.ok ? (
+              <ExportLinks
+                basePath={`/reports/companies/${company.id}/export`}
+                query={reportQuery(range, filters, group, hideAmounts)}
+              />
+            ) : null}
+          </div>
         </div>
         <h1 className="mt-1 text-2xl font-semibold tracking-tight text-ink">
           {company.name}
@@ -230,6 +256,7 @@ export default async function CompanyReportDetailPage({
         filters={filters}
         group={group}
         options={options}
+        hideAmounts={hideAmounts}
       />
 
       {!result.ok ? (
@@ -246,7 +273,7 @@ export default async function CompanyReportDetailPage({
             <CompanyReportPeriods
               report={result.report}
               group={group}
-              groupHref={groupHrefs(company.id, range, filters)}
+              groupHref={groupHrefs(company.id, range, filters, hideAmounts)}
             />
           ) : null}
 
@@ -260,6 +287,7 @@ export default async function CompanyReportDetailPage({
               {filters.userId !== null ? (
                 <CompanyReportPeople
                   report={result.report}
+                  hideAmounts={hideAmounts}
                   projectId={
                     filters.projectId ? Number(filters.projectId) : undefined
                   }

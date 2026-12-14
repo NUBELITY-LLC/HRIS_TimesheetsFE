@@ -32,11 +32,13 @@ export type ReportEntry = {
   client: { id: number; name: string } | null;
   company: { id: number; name: string } | null;
   assignmentCode: string | null;
-  payRate: number;
-  hourlyRate: number;
-  currency: string;
-  amount: number;
-  lines: PayLine[];
+  regularMinutes: number;
+  overtimeMinutes: number;
+  payRate?: number;
+  hourlyRate?: number;
+  currency?: string;
+  amount?: number;
+  lines?: PayLine[];
   activities?: ReportActivity[];
 };
 
@@ -44,7 +46,9 @@ export type ReportDay = {
   date: string;
   minutes: number;
   hours: number;
-  amount: number;
+  regularMinutes: number;
+  overtimeMinutes: number;
+  amount?: number;
   entries: ReportEntry[];
 };
 
@@ -58,6 +62,9 @@ export type HoursReport = {
   workedDays: number;
   totalMinutes: number;
   totalHours: number;
+  regularMinutes: number;
+  overtimeMinutes: number;
+  includesPay: boolean;
   totals: ReportTotal[];
   days: ReportDay[];
 };
@@ -84,6 +91,8 @@ export type CompanyReportPerson = {
   jobTitle: string | null;
   minutes: number;
   hours: number;
+  regularMinutes: number;
+  overtimeMinutes: number;
   workedDays: number;
   hourlyRates: number[];
   totals: ReportTotal[];
@@ -97,6 +106,8 @@ export type CompanyReportProject = {
   clientName: string;
   minutes: number;
   hours: number;
+  regularMinutes: number;
+  overtimeMinutes: number;
   totals: ReportTotal[];
   people: CompanyReportPerson[];
 };
@@ -105,6 +116,8 @@ export type CompanyReportDay = {
   date: string;
   minutes: number;
   hours: number;
+  regularMinutes: number;
+  overtimeMinutes: number;
   totals: ReportTotal[];
 };
 
@@ -115,8 +128,11 @@ export type CompanyReport = {
   rangeDays: number;
   totalMinutes: number;
   totalHours: number;
+  regularMinutes: number;
+  overtimeMinutes: number;
   peopleCount: number;
   projectCount: number;
+  includesPay: boolean;
   totals: ReportTotal[];
   days: CompanyReportDay[];
   projects: CompanyReportProject[];

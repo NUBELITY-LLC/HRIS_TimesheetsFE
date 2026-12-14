@@ -28,10 +28,12 @@ function ActivityRows({
   day,
   noneLabel,
   emptyLabel,
+  trailing,
 }: {
   day: ReportDay;
   noneLabel: string;
   emptyLabel: string;
+  trailing: number;
 }) {
   const grouped = day.entries.length > 1;
 
@@ -57,7 +59,7 @@ function ActivityRows({
         <td className="px-5 pt-3 pb-1.5 text-right font-semibold text-ink-soft tabular-nums">
           {formatMinutes(entry.minutes)}
         </td>
-        <td colSpan={2} />
+        <td colSpan={trailing} />
       </tr>
     ) : null;
 
@@ -67,7 +69,7 @@ function ActivityRows({
             <tr key={`${key}-empty`} className="bg-surface-muted/50">
               <td />
               <td
-                colSpan={6}
+                colSpan={trailing + 4}
                 className={`px-5 py-2 text-xs text-ink-muted ${grouped ? "pl-9" : ""}`}
               >
                 {emptyLabel}
@@ -97,7 +99,7 @@ function ActivityRows({
               <td className="px-5 py-2 text-right text-ink-soft tabular-nums">
                 {formatMinutes(activity.minutes)}
               </td>
-              <td colSpan={2} />
+              <td colSpan={trailing} />
             </tr>
           ));
 
@@ -109,6 +111,7 @@ export async function HoursReportTable({ report }: { report: HoursReport }) {
   const t = await getDictionary();
   const locale = await getLocale();
   const d = t.reports.detail;
+  const pay = report.includesPay;
 
   return (
     <section className="overflow-hidden rounded-xl border border-line bg-surface shadow-sm">
@@ -145,11 +148,21 @@ export async function HoursReportTable({ report }: { report: HoursReport }) {
                   {d.columns.hours}
                 </th>
                 <th className="px-5 py-3 text-right font-semibold text-ink">
-                  {d.columns.hourCost}
+                  {d.columns.regular}
                 </th>
                 <th className="px-5 py-3 text-right font-semibold text-ink">
-                  {d.columns.amount}
+                  {d.columns.overtime}
                 </th>
+                {pay ? (
+                  <>
+                    <th className="px-5 py-3 text-right font-semibold text-ink">
+                      {d.columns.hourCost}
+                    </th>
+                    <th className="px-5 py-3 text-right font-semibold text-ink">
+                      {d.columns.amount}
+                    </th>
+                  </>
+                ) : null}
               </tr>
             </thead>
             <tbody className="divide-y divide-line">
@@ -201,46 +214,67 @@ export async function HoursReportTable({ report }: { report: HoursReport }) {
                     <td className="px-5 py-3.5 text-right font-semibold text-brand-600 tabular-nums">
                       {formatMinutes(day.minutes)}
                     </td>
-                    <td className="px-5 py-3.5 text-right text-ink-muted tabular-nums">
-                      <ul className="space-y-1">
-                        {day.entries.map((entry) => (
-                          <li key={entry.timesheetId}>
-                            {formatRate(
-                              entry.hourlyRate,
-                              entry.currency,
-                              locale,
-                            )}
-                          </li>
-                        ))}
-                      </ul>
+                    <td className="px-5 py-3.5 text-right text-ink-soft tabular-nums">
+                      {formatMinutes(day.regularMinutes)}
                     </td>
-                    <td className="px-5 py-3.5 text-right font-medium text-ink tabular-nums">
-                      <ul className="space-y-1">
-                        {day.entries.map((entry) => (
-                          <li key={entry.timesheetId}>
-                            {formatMoney(entry.amount, entry.currency, locale)}
-                            {entry.lines
-                              .filter((line) => line.bucket !== "REGULAR")
-                              .map((line) => (
-                                <span
-                                  key={`${line.bucket}-${line.multiplier}`}
-                                  className="block text-xs font-normal text-ink-muted"
-                                >
-                                  {t.payTerms.buckets[line.bucket]}{" "}
-                                  {formatMinutes(line.minutes)} ×
-                                  {line.multiplier}
-                                </span>
-                              ))}
-                          </li>
-                        ))}
-                      </ul>
+                    <td
+                      className={`px-5 py-3.5 text-right tabular-nums ${
+                        day.overtimeMinutes > 0
+                          ? "font-semibold text-warn-700"
+                          : "text-ink-muted"
+                      }`}
+                    >
+                      {formatMinutes(day.overtimeMinutes)}
                     </td>
+                    {pay ? (
+                      <>
+                        <td className="px-5 py-3.5 text-right text-ink-muted tabular-nums">
+                          <ul className="space-y-1">
+                            {day.entries.map((entry) => (
+                              <li key={entry.timesheetId}>
+                                {formatRate(
+                                  entry.hourlyRate ?? 0,
+                                  entry.currency ?? "",
+                                  locale,
+                                )}
+                              </li>
+                            ))}
+                          </ul>
+                        </td>
+                        <td className="px-5 py-3.5 text-right font-medium text-ink tabular-nums">
+                          <ul className="space-y-1">
+                            {day.entries.map((entry) => (
+                              <li key={entry.timesheetId}>
+                                {formatMoney(
+                                  entry.amount ?? 0,
+                                  entry.currency ?? "",
+                                  locale,
+                                )}
+                                {(entry.lines ?? [])
+                                  .filter((line) => line.bucket !== "REGULAR")
+                                  .map((line) => (
+                                    <span
+                                      key={`${line.bucket}-${line.multiplier}`}
+                                      className="block text-xs font-normal text-ink-muted"
+                                    >
+                                      {t.payTerms.buckets[line.bucket]}{" "}
+                                      {formatMinutes(line.minutes)} ×
+                                      {line.multiplier}
+                                    </span>
+                                  ))}
+                              </li>
+                            ))}
+                          </ul>
+                        </td>
+                      </>
+                    ) : null}
                   </tr>
                   <DayBreakdownRows>
                     <ActivityRows
                       day={day}
                       noneLabel={t.common.none}
                       emptyLabel={d.noActivities}
+                      trailing={pay ? 4 : 2}
                     />
                   </DayBreakdownRows>
                 </Fragment>
@@ -257,16 +291,32 @@ export async function HoursReportTable({ report }: { report: HoursReport }) {
                 <td className="px-5 py-3 text-right text-sm font-semibold text-brand-600 tabular-nums">
                   {formatMinutes(report.totalMinutes)}
                 </td>
-                <td className="px-5 py-3" />
-                <td className="px-5 py-3 text-right text-sm font-semibold text-ink tabular-nums">
-                  <ul className="space-y-1">
-                    {report.totals.map((total) => (
-                      <li key={total.currency}>
-                        {formatMoney(total.amount, total.currency, locale)}
-                      </li>
-                    ))}
-                  </ul>
+                <td className="px-5 py-3 text-right text-sm font-semibold text-ink-soft tabular-nums">
+                  {formatMinutes(report.regularMinutes)}
                 </td>
+                <td
+                  className={`px-5 py-3 text-right text-sm font-semibold tabular-nums ${
+                    report.overtimeMinutes > 0
+                      ? "text-warn-700"
+                      : "text-ink-muted"
+                  }`}
+                >
+                  {formatMinutes(report.overtimeMinutes)}
+                </td>
+                {pay ? (
+                  <>
+                    <td className="px-5 py-3" />
+                    <td className="px-5 py-3 text-right text-sm font-semibold text-ink tabular-nums">
+                      <ul className="space-y-1">
+                        {report.totals.map((total) => (
+                          <li key={total.currency}>
+                            {formatMoney(total.amount, total.currency, locale)}
+                          </li>
+                        ))}
+                      </ul>
+                    </td>
+                  </>
+                ) : null}
               </tr>
             </tfoot>
           </table>

@@ -71,24 +71,28 @@ export async function CompanyReportSummary({
         </div>
 
         <dl className="flex flex-wrap gap-8">
-          <div>
-            <dt className="text-[11px] font-semibold tracking-wide text-slate-400 uppercase">
-              {c.amount}
-            </dt>
-            <dd className="mt-1 text-lg font-semibold tabular-nums">
-              <Amounts
-                totals={report.totals}
-                locale={locale}
-                fallback={t.common.none}
-              />
-            </dd>
-            {report.totals.length > 1 ? (
-              <dd className="mt-1 text-xs text-slate-400">
-                {d.mixedCurrencies}
+          {report.includesPay ? (
+            <div>
+              <dt className="text-[11px] font-semibold tracking-wide text-slate-400 uppercase">
+                {c.amount}
+              </dt>
+              <dd className="mt-1 text-lg font-semibold tabular-nums">
+                <Amounts
+                  totals={report.totals}
+                  locale={locale}
+                  fallback={t.common.none}
+                />
               </dd>
-            ) : null}
-          </div>
+              {report.totals.length > 1 ? (
+                <dd className="mt-1 text-xs text-slate-400">
+                  {d.mixedCurrencies}
+                </dd>
+              ) : null}
+            </div>
+          ) : null}
           {[
+            [c.regularHours, formatMinutes(report.regularMinutes)],
+            [c.overtimeHours, formatMinutes(report.overtimeMinutes)],
             [c.projects, String(report.projectCount)],
             [c.people, String(report.peopleCount)],
           ].map(([label, value]) => (
@@ -109,6 +113,48 @@ export async function CompanyReportSummary({
 
 const CELL = "px-5 py-3";
 const HEAD = "px-5 py-3 font-semibold text-ink";
+
+function SplitHeads({
+  regular,
+  overtime,
+}: {
+  regular: string;
+  overtime: string;
+}) {
+  return (
+    <>
+      <th className={`${HEAD} text-right`}>{regular}</th>
+      <th className={`${HEAD} text-right`}>{overtime}</th>
+    </>
+  );
+}
+
+function SplitCells({
+  regularMinutes,
+  overtimeMinutes,
+  strong = false,
+}: {
+  regularMinutes: number;
+  overtimeMinutes: number;
+  strong?: boolean;
+}) {
+  return (
+    <>
+      <td
+        className={`${CELL} text-right text-ink-soft tabular-nums ${strong ? "font-semibold" : ""}`}
+      >
+        {formatMinutes(regularMinutes)}
+      </td>
+      <td
+        className={`${CELL} text-right tabular-nums ${
+          overtimeMinutes > 0 ? "font-semibold text-warn-700" : "text-ink-muted"
+        }`}
+      >
+        {formatMinutes(overtimeMinutes)}
+      </td>
+    </>
+  );
+}
 const OPEN_LINK =
   "inline-flex items-center gap-1 rounded-lg border border-line px-3 py-1.5 text-xs font-semibold text-ink-soft transition-colors hover:bg-surface-muted";
 
@@ -116,6 +162,7 @@ function personHref(
   report: CompanyReport,
   person: CompanyReportPerson,
   projectId?: number,
+  hideAmounts = false,
 ): string {
   const params = new URLSearchParams({
     from: report.from,
@@ -123,6 +170,7 @@ function personHref(
     companyId: String(report.company.id),
   });
   if (projectId) params.set("projectId", String(projectId));
+  if (hideAmounts) params.set("amounts", "0");
 
   return `/reports/${person.id}?${params.toString()}`;
 }
@@ -131,14 +179,18 @@ async function PeopleTable({
   report,
   people,
   projectId,
+  hideAmounts,
 }: {
   report: CompanyReport;
   people: CompanyReportPerson[];
   projectId?: number;
+  hideAmounts: boolean;
 }) {
   const t = await getDictionary();
   const locale = await getLocale();
   const c = t.reports.company;
+  const d = t.reports.detail;
+  const pay = report.includesPay;
 
   return (
     <div className="overflow-x-auto">
@@ -148,8 +200,16 @@ async function PeopleTable({
             <th className={HEAD}>{c.columns.person}</th>
             <th className={`${HEAD} text-right`}>{c.columns.days}</th>
             <th className={`${HEAD} text-right`}>{c.columns.hours}</th>
-            <th className={`${HEAD} text-right`}>{c.columns.hourCost}</th>
-            <th className={`${HEAD} text-right`}>{c.columns.amount}</th>
+            <SplitHeads
+              regular={d.columns.regular}
+              overtime={d.columns.overtime}
+            />
+            {pay ? (
+              <>
+                <th className={`${HEAD} text-right`}>{c.columns.hourCost}</th>
+                <th className={`${HEAD} text-right`}>{c.columns.amount}</th>
+              </>
+            ) : null}
             <th className={`${HEAD} text-right`}>{c.columns.action}</th>
           </tr>
         </thead>
@@ -172,21 +232,31 @@ async function PeopleTable({
               >
                 {formatMinutes(person.minutes)}
               </td>
-              <td className={`${CELL} text-right text-ink-muted tabular-nums`}>
-                {personRate(person, locale)}
-              </td>
-              <td
-                className={`${CELL} text-right font-medium text-ink tabular-nums`}
-              >
-                <Amounts
-                  totals={person.totals}
-                  locale={locale}
-                  fallback={t.common.none}
-                />
-              </td>
+              <SplitCells
+                regularMinutes={person.regularMinutes}
+                overtimeMinutes={person.overtimeMinutes}
+              />
+              {pay ? (
+                <>
+                  <td
+                    className={`${CELL} text-right text-ink-muted tabular-nums`}
+                  >
+                    {personRate(person, locale)}
+                  </td>
+                  <td
+                    className={`${CELL} text-right font-medium text-ink tabular-nums`}
+                  >
+                    <Amounts
+                      totals={person.totals}
+                      locale={locale}
+                      fallback={t.common.none}
+                    />
+                  </td>
+                </>
+              ) : null}
               <td className={`${CELL} text-right`}>
                 <Link
-                  href={personHref(report, person, projectId)}
+                  href={personHref(report, person, projectId, hideAmounts)}
                   className={OPEN_LINK}
                 >
                   {c.open}
@@ -227,10 +297,14 @@ function periodLabel(
 function sumPeriod(report: CompanyReport, from: string, to: string) {
   const totals = new Map<string, number>();
   let minutes = 0;
+  let regularMinutes = 0;
+  let overtimeMinutes = 0;
 
   for (const day of report.days) {
     if (day.date < from || day.date > to) continue;
     minutes += day.minutes;
+    regularMinutes += day.regularMinutes;
+    overtimeMinutes += day.overtimeMinutes;
     for (const total of day.totals) {
       totals.set(
         total.currency,
@@ -241,6 +315,8 @@ function sumPeriod(report: CompanyReport, from: string, to: string) {
 
   return {
     minutes,
+    regularMinutes,
+    overtimeMinutes,
     totals: [...totals.entries()].map(([currency, amount]) => ({
       currency,
       amount: Math.round(amount * 100) / 100,
@@ -260,6 +336,8 @@ export async function CompanyReportPeriods({
   const t = await getDictionary();
   const locale = await getLocale();
   const c = t.reports.company;
+  const d = t.reports.detail;
+  const pay = report.includesPay;
   const periods = periodsInRange(report.from, report.to, group).map(
     (period) => {
       const from = period.from < report.from ? report.from : period.from;
@@ -299,7 +377,13 @@ export async function CompanyReportPeriods({
             <tr className="border-b border-line text-left">
               <th className={HEAD}>{c.columns.period}</th>
               <th className={`${HEAD} text-right`}>{c.columns.hours}</th>
-              <th className={`${HEAD} text-right`}>{c.columns.amount}</th>
+              <SplitHeads
+                regular={d.columns.regular}
+                overtime={d.columns.overtime}
+              />
+              {pay ? (
+                <th className={`${HEAD} text-right`}>{c.columns.amount}</th>
+              ) : null}
             </tr>
           </thead>
           <tbody className="divide-y divide-line">
@@ -315,13 +399,19 @@ export async function CompanyReportPeriods({
                 >
                   {formatMinutes(period.minutes)}
                 </td>
-                <td className={`${CELL} text-right text-ink tabular-nums`}>
-                  <Amounts
-                    totals={period.totals}
-                    locale={locale}
-                    fallback={t.common.none}
-                  />
-                </td>
+                <SplitCells
+                  regularMinutes={period.regularMinutes}
+                  overtimeMinutes={period.overtimeMinutes}
+                />
+                {pay ? (
+                  <td className={`${CELL} text-right text-ink tabular-nums`}>
+                    <Amounts
+                      totals={period.totals}
+                      locale={locale}
+                      fallback={t.common.none}
+                    />
+                  </td>
+                ) : null}
               </tr>
             ))}
           </tbody>
@@ -333,15 +423,22 @@ export async function CompanyReportPeriods({
               >
                 {formatMinutes(report.totalMinutes)}
               </td>
-              <td
-                className={`${CELL} text-right font-semibold text-ink tabular-nums`}
-              >
-                <Amounts
-                  totals={report.totals}
-                  locale={locale}
-                  fallback={t.common.none}
-                />
-              </td>
+              <SplitCells
+                regularMinutes={report.regularMinutes}
+                overtimeMinutes={report.overtimeMinutes}
+                strong
+              />
+              {pay ? (
+                <td
+                  className={`${CELL} text-right font-semibold text-ink tabular-nums`}
+                >
+                  <Amounts
+                    totals={report.totals}
+                    locale={locale}
+                    fallback={t.common.none}
+                  />
+                </td>
+              ) : null}
             </tr>
           </tfoot>
         </table>
@@ -358,6 +455,8 @@ export async function CompanyReportProjects({
   const t = await getDictionary();
   const locale = await getLocale();
   const c = t.reports.company;
+  const d = t.reports.detail;
+  const pay = report.includesPay;
 
   return (
     <section className="overflow-hidden rounded-xl border border-line bg-surface shadow-sm">
@@ -371,7 +470,13 @@ export async function CompanyReportProjects({
               <th className={HEAD}>{c.columns.project}</th>
               <th className={HEAD}>{c.columns.client}</th>
               <th className={`${HEAD} text-right`}>{c.columns.hours}</th>
-              <th className={`${HEAD} text-right`}>{c.columns.amount}</th>
+              <SplitHeads
+                regular={d.columns.regular}
+                overtime={d.columns.overtime}
+              />
+              {pay ? (
+                <th className={`${HEAD} text-right`}>{c.columns.amount}</th>
+              ) : null}
             </tr>
           </thead>
           <tbody className="divide-y divide-line">
@@ -398,15 +503,21 @@ export async function CompanyReportProjects({
                 >
                   {formatMinutes(project.minutes)}
                 </td>
-                <td
-                  className={`${CELL} text-right font-medium text-ink tabular-nums`}
-                >
-                  <Amounts
-                    totals={project.totals}
-                    locale={locale}
-                    fallback={t.common.none}
-                  />
-                </td>
+                <SplitCells
+                  regularMinutes={project.regularMinutes}
+                  overtimeMinutes={project.overtimeMinutes}
+                />
+                {pay ? (
+                  <td
+                    className={`${CELL} text-right font-medium text-ink tabular-nums`}
+                  >
+                    <Amounts
+                      totals={project.totals}
+                      locale={locale}
+                      fallback={t.common.none}
+                    />
+                  </td>
+                ) : null}
               </tr>
             ))}
           </tbody>
@@ -419,9 +530,11 @@ export async function CompanyReportProjects({
 export async function CompanyReportPeople({
   report,
   projectId,
+  hideAmounts = false,
 }: {
   report: CompanyReport;
   projectId?: number;
+  hideAmounts?: boolean;
 }) {
   const t = await getDictionary();
   const c = t.reports.company;
@@ -435,6 +548,7 @@ export async function CompanyReportPeople({
         report={report}
         people={report.people}
         projectId={projectId}
+        hideAmounts={hideAmounts}
       />
     </section>
   );

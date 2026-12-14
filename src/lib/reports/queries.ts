@@ -106,6 +106,7 @@ export async function fetchHoursReport(
   userId: number,
   range: ReportRange,
   scope: ReportScope = EMPTY_SCOPE,
+  includeAmounts = true,
 ): Promise<HoursReportResult> {
   const token = await getSessionToken();
   const params = new URLSearchParams({
@@ -114,6 +115,7 @@ export async function fetchHoursReport(
     to: range.to,
   });
   setScopeParams(params, scope);
+  if (!includeAmounts) params.set("amounts", "0");
 
   const result = await apiRequest<{ report: HoursReport }>(
     `/reports/hours?${params.toString()}`,
@@ -129,6 +131,7 @@ export async function fetchCompanyReport(
   companyId: number,
   range: ReportRange,
   filters: CompanyFilters = EMPTY_COMPANY_FILTERS,
+  includeAmounts = true,
 ): Promise<CompanyReportResult> {
   const token = await getSessionToken();
   const params = new URLSearchParams({
@@ -140,6 +143,7 @@ export async function fetchCompanyReport(
     const value = filters[key];
     if (value) params.set(key, value);
   }
+  if (!includeAmounts) params.set("amounts", "0");
 
   const result = await apiRequest<{ report: CompanyReport }>(
     `/reports/company?${params.toString()}`,

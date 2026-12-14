@@ -6,6 +6,7 @@ import {
   type SummaryCard,
 } from "@/components/dashboard/summary-cards";
 import { AlertIcon, ArrowLeftIcon } from "@/components/icons";
+import { AmountsSwitch } from "@/components/reports/amounts-switch";
 import { HoursReportExportLinks } from "@/components/reports/hours-report-export-links";
 import { HoursReportTable } from "@/components/reports/hours-report";
 import { PayoutPanel } from "@/components/reports/payout-panel";
@@ -23,7 +24,11 @@ import { monthToDate, normalizeRange } from "@/lib/reports/range";
 import { parseScope } from "@/lib/reports/scope";
 import { formatMinutes } from "@/lib/timesheets/rules";
 import { formatDayAndMonth, fromISODate } from "@/lib/timesheets/week";
-import { canViewHoursReports, roleName } from "@/lib/users/roles";
+import {
+  canManagePayroll,
+  canViewHoursReports,
+  roleName,
+} from "@/lib/users/roles";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getDictionary();
@@ -43,6 +48,21 @@ function parseRange(
     firstParam(params.from) || fallback.from,
     firstParam(params.to) || fallback.to,
   );
+}
+
+function amountsHref(
+  personId: number,
+  range: ReportRange,
+  scope: ReportScope,
+  include: boolean,
+): string {
+  const params = setScopeParams(
+    new URLSearchParams({ from: range.from, to: range.to }),
+    scope,
+  );
+  if (!include) params.set("amounts", "0");
+
+  return `/reports/${personId}?${params.toString()}`;
 }
 
 function backHref(scope: ReportScope): string {
@@ -100,7 +120,9 @@ export default async function ReportDetailPage({
   const scopes = await fetchReportScopes();
   const scope = parseScope(query, scopes);
   const back = backHref(scope);
-  const result = await fetchHoursReport(personId, range, scope);
+  const canChooseAmounts = canManagePayroll(actor);
+  const includeAmounts = canChooseAmounts && firstParam(query.amounts) !== "0";
+  const result = await fetchHoursReport(personId, range, scope, includeAmounts);
 
   if (!result.ok) {
     return (
@@ -117,6 +139,7 @@ export default async function ReportDetailPage({
           range={range}
           scopes={scopes}
           scope={scope}
+          hideAmounts={canChooseAmounts && !includeAmounts}
         />
         <div className="flex gap-3 rounded-xl border border-danger-200 bg-danger-50 p-5">
           <AlertIcon className="mt-0.5 size-5 shrink-0 text-danger-600" />
@@ -132,6 +155,11 @@ export default async function ReportDetailPage({
   }
 
   const { report } = result;
+  const exportQuery = setScopeParams(
+    new URLSearchParams({ from: report.from, to: report.to }),
+    scope,
+  );
+  if (canChooseAmounts && !report.includesPay) exportQuery.set("amounts", "0");
   const fromDate = fromISODate(report.from);
   const toDate = fromISODate(report.to);
   const averageMinutes = report.workedDays
@@ -180,13 +208,19 @@ export default async function ReportDetailPage({
         </Link>
         <div className="mt-3 flex flex-wrap items-end justify-between gap-3">
           <p className="text-sm text-ink-muted">{d.eyebrow}</p>
-          <HoursReportExportLinks
-            basePath={`/reports/${personId}/export`}
-            query={setScopeParams(
-              new URLSearchParams({ from: report.from, to: report.to }),
-              scope,
-            ).toString()}
-          />
+          <div className="flex flex-wrap items-center gap-5">
+            {canChooseAmounts ? (
+              <AmountsSwitch
+                label={d.showAmounts}
+                on={report.includesPay}
+                href={amountsHref(personId, range, scope, !report.includesPay)}
+              />
+            ) : null}
+            <HoursReportExportLinks
+              basePath={`/reports/${personId}/export`}
+              query={exportQuery.toString()}
+            />
+          </div>
         </div>
         <div className="mt-1 flex flex-wrap items-center gap-3">
           <h1 className="text-2xl font-semibold tracking-tight text-ink">
@@ -206,11 +240,12 @@ export default async function ReportDetailPage({
         range={range}
         scopes={scopes}
         scope={scope}
+        hideAmounts={canChooseAmounts && !report.includesPay}
       />
 
       <SummaryCards cards={cards} />
 
-      <PayoutPanel report={report} />
+      {report.includesPay ? <PayoutPanel report={report} /> : null}
 
       <HoursReportTable report={report} />
     </div>
